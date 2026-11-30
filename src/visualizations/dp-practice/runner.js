@@ -92,10 +92,13 @@ window.DPRunner = (function () {
   function init() {
     if (initP) return initP;
     initP = (async function () {
-      if (typeof cheerpjInit !== "function") throw new Error("The Java runtime (CheerpJ) did not load. Check your internet connection and reload the page.");
+      try { if (window.CJ_READY) await window.CJ_READY; }
+      catch (e) { throw new Error("your browser could not download the Java runtime from cjrtnc.leaningtech.com (" + e.message + ")."); }
+      if (typeof cheerpjInit !== "function") throw new Error("your browser could not start the Java runtime (CheerpJ).");
       setPhase("loading", "Loading Java…");
       var jarP = fetch("javac8.jar").then(function (r) { if (!r.ok) throw new Error("javac8.jar: HTTP " + r.status); return r.arrayBuffer(); });
-      await cheerpjInit({ status: "none", preloadResources: PRELOAD });
+      try { await cheerpjInit({ status: "none", preloadResources: PRELOAD }); }
+      catch (e) { throw new Error("the Java runtime (CheerpJ) failed to start: " + (e && e.message ? e.message : e)); }
       cheerpOSAddStringFile("/str/javac8.jar", new Uint8Array(await jarP));
     })();
     initP.catch(function (e) { setPhase("error", e.message || String(e)); });

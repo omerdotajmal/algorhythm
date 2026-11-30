@@ -13,7 +13,24 @@
         } catch (e) {}
       })();
     </script>
-    <script src="https://cjrtnc.leaningtech.com/5.0/loader.js"></script>
+    <script>
+      /* Load the CheerpJ runtime (Java VM). Retries twice; DPRunner waits on CJ_READY. */
+      window.CJ_READY = new Promise(function (resolve, reject) {
+        var URL = "https://cjrtnc.leaningtech.com/5.0/loader.js", tries = 0, done = false;
+        function attempt() {
+          tries++;
+          var s = document.createElement("script"), timer;
+          s.src = URL;
+          s.onload = function () { clearTimeout(timer); if (typeof cheerpjInit === "function") { done = true; resolve(); } else fail("the file arrived but did not start"); };
+          s.onerror = function () { clearTimeout(timer); fail("the download was blocked or failed"); };
+          timer = setTimeout(function () { s.onload = s.onerror = null; fail("the download timed out"); }, 45000);
+          document.head.appendChild(s);
+        }
+        function fail(why) { if (done) return; if (tries < 3) setTimeout(attempt, 2000 * tries); else reject(new Error(why)); }
+        attempt();
+      });
+      window.CJ_READY.catch(function () {});
+    </script>
     <link rel="stylesheet" href="../shared.css" />
     <style>
       :root {
@@ -89,6 +106,10 @@
       .java-long { font-size: 13px; padding: 9px 12px; border-radius: 8px; background: var(--tle-bg); color: var(--tle); margin-bottom: 18px; }
       .java-long.ready, .java-long.busy { background: var(--ok-bg); color: var(--ok); }
       .java-long.error { background: var(--bad-bg); color: var(--bad); }
+      .java-help { margin: -8px 0 18px; padding: 10px 14px; border: 1px solid var(--border2); border-radius: 8px; font-size: 13px; }
+      .java-help ul { margin: 4px 0 10px 18px; }
+      .java-help li { margin: 3px 0; }
+      .java-help a { color: var(--accent); }
       .namerow { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
       .namerow label { font-weight: 600; }
       .namerow input { flex: 1 1 240px; font: inherit; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border2); background: var(--bg); color: var(--text); }
@@ -225,6 +246,15 @@
               <li>Keep this tab <b>in front</b> while you work — browsers slow down pages in background tabs, and Java compiles become slow.</li>
             </ul>
             <div class="java-long" id="javaLong">Java is getting ready in your browser…</div>
+            <div class="java-help" id="javaHelp" hidden>
+              <p><b>How to fix it:</b></p>
+              <ul>
+                <li>If an <b>ad blocker, VPN or privacy extension</b> is on, allow this site (or switch it off) and press Retry.</li>
+                <li>Check that <a href="https://cjrtnc.leaningtech.com/5.0/loader.js" target="_blank" rel="noopener">this file</a> opens and shows code. If it doesn't, your network is blocking leaningtech.com — try mobile data or another network.</li>
+                <li>Or open this page in a <b>private/incognito window</b> or another browser (Chrome, Edge, Firefox).</li>
+              </ul>
+              <button class="btn" id="retryBtn" type="button">Retry</button>
+            </div>
             <div class="namerow">
               <label for="name">Your name</label>
               <input id="name" type="text" maxlength="60" autocomplete="name" placeholder="Shown on your score card" />

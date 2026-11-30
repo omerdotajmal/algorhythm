@@ -37,6 +37,8 @@
         : st.phase === "error" ? "Java could not start: " + st.detail
         : "Java is getting ready in your browser. The first time takes about 1–2 minutes — you can start reading Question 1 meanwhile.";
     }
+    var help = $("javaHelp");
+    if (help) help.hidden = st.phase !== "error";
     syncButtons();
   });
 
@@ -334,6 +336,7 @@
     var last = $("hintList").lastElementChild; if (last) last.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
   $("againBtn").onclick = restart;
+  $("retryBtn").onclick = function () { location.reload(); };
   $("restartLink").onclick = function (e) { e.preventDefault(); restart(); };
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("modal").hidden) $("mCancel").click(); });
   window.addEventListener("beforeunload", function (e) { if (S && !S.finished) { e.preventDefault(); e.returnValue = ""; } });
