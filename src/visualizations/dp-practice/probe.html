@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>probe</title>
+<meta name="robots" content="noindex">
+<script src="https://cjrtnc.leaningtech.com/5.0/loader.js"></script></head>
+<body><pre id="console"></pre><pre id="log"></pre>
+<script type="module">
+  const log = (m) => (document.getElementById('log').textContent += m + '\n');
+  window.ready = (async () => { const t = performance.now(); await cheerpjInit({ status: 'none' }); log('init ' + Math.round(performance.now() - t) + 'ms'); })();
+  window.add = (name, src) => cheerpOSAddStringFile('/str/' + name, src);
+  window.javac = async (files, out) => { const t = performance.now(); const code = await cheerpjRunMain('com.sun.tools.javac.Main', '/app/dp-practice/javac8.jar', ...files.map(f => '/str/' + f), '-d', out, '-nowarn'); return { code, ms: Math.round(performance.now() - t) }; };
+  window.run = async (cls, cp, ...args) => { const t = performance.now(); const code = await cheerpjRunMain(cls, cp, ...args); return { code, ms: Math.round(performance.now() - t) }; };
+  window.readFile = async (p) => { try { return await (await cjFileBlob(p)).text(); } catch (e) { return 'ERR ' + e; } };
+  window.out = () => document.getElementById('console').textContent;
+  window.clr = () => (document.getElementById('console').textContent = '');
+</script></body></html>
