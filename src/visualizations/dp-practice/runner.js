@@ -4,7 +4,64 @@
 window.DPRunner = (function () {
   "use strict";
   var LIMIT_MS = 1500; // time limit per test
+  var KEEP_MS = 6000;  // gap between keep-warm compiles while the page is open
   var CP = "/files/";
+  // javac slows down sharply (to ~45 s a compile) once it has sat unused for some
+  // seconds, so a tiny class is recompiled in the background to keep it fast.
+  var KEEP_SRC = "class __Ka { int f(int[] a, String s) { int r = 0; for (int i = 0; i < a.length; i++) { r = Math.max(r, a[i]); } " +
+    "switch (r) { case 1: r++; break; default: r--; } int[][] d = new int[2][3]; java.util.List<Integer> l = new java.util.ArrayList<>(); " +
+    "l.add(r); while (r > 5) r /= 2; return r + s.charAt(0) + d[1][2] + l.get(0) + (s.isEmpty() ? 1 : 0); } " +
+    "boolean g(long x) { return x % 2 == 0 && new StringBuilder().append(x).length() > 0; } " +
+    "static Object h(int id) { switch (id) { case 0: return new __Ka().f(new int[]{1, 2, 3}, \"ab\"); } return \"x\"; } }";
+  // Compiled at start-up so javac meets the constructs students typically write.
+  var WARM_SRC = [
+    "import java.util.*;",
+    "class Solution {",
+    "    private int[] memo;",
+    "    private Map<String, Integer> cache = new HashMap<>();",
+    "    public int rob(int[] nums) {",
+    "        int n = nums.length;",
+    "        if (n == 0) return 0;",
+    "        int[] dp = new int[n + 1];",
+    "        dp[1] = nums[0];",
+    "        for (int i = 2; i <= n; i++) dp[i] = Math.max(dp[i - 1], dp[i - 2] + nums[i - 1]);",
+    "        memo = new int[n];",
+    "        Arrays.fill(memo, -1);",
+    "        int viaMemo = go(nums, 0);",
+    "        long total = 0L;",
+    "        for (int x : nums) total += x;",
+    "        boolean[] can = new boolean[(int) Math.min(total, 50) + 1];",
+    "        can[0] = true;",
+    "        for (int x : nums) for (int s = can.length - 1; s >= x; s--) can[s] = can[s] || can[s - x];",
+    "        String a = \"kitten\", b = \"sitting\";",
+    "        int[][] d = new int[a.length() + 1][b.length() + 1];",
+    "        for (int i = 1; i <= a.length(); i++)",
+    "            for (int j = 1; j <= b.length(); j++)",
+    "                d[i][j] = a.charAt(i - 1) == b.charAt(j - 1) ? d[i - 1][j - 1] : 1 + Math.min(d[i - 1][j - 1], Math.min(d[i - 1][j], d[i][j - 1]));",
+    "        List<Integer> list = new ArrayList<>();",
+    "        for (int i = 0; i < Math.min(3, n); i++) list.add(nums[i]);",
+    "        Collections.sort(list);",
+    "        Integer boxed = cache.get(a + \",\" + b);",
+    "        if (boxed == null) cache.put(a + \",\" + b, d[a.length()][b.length()]);",
+    "        StringBuilder sb = new StringBuilder();",
+    "        sb.append(list.size()).append(':').append(Integer.MAX_VALUE > 0);",
+    "        Integer[] boxes = {3, 1, 2};",
+    "        Arrays.sort(boxes, (x, y) -> Integer.compare(x, y));",
+    "        int r = dp[n];",
+    "        while (r < 0) r++;",
+    "        do { r += 0; } while (r < 0);",
+    "        return viaMemo == r ? r : dp[n] + (sb.length() > 100 ? 1 : 0) + (can[0] ? 0 : 1);",
+    "    }",
+    "    private int go(int[] a, int i) {",
+    "        if (i >= a.length) return 0;",
+    "        if (memo[i] != -1) return memo[i];",
+    "        return memo[i] = Math.max(go(a, i + 1), a[i] + go(a, i + 2));",
+    "    }",
+    "    static long helper(long x, double y, char c, String s) {",
+    "        return (long) (x * y) + c + s.length() + s.substring(0, Math.min(1, s.length())).indexOf('a') + Long.MAX_VALUE % 7;",
+    "    }",
+    "}",
+  ].join("\n");
   // Runtime files javac needs; fetched in parallel at start-up instead of one by one.
   var PRELOAD = {"/lt/8/jre/lib/rt.jar":[0,131072,10223616,10878976,11403264,12189696,12320768,12713984,15073280,15335424,15466496,15597568,17563648,17956864,18350080,18612224,18743296,18874368,19005440,19136512,20840448,20971520,21102592,21626880,21757952,21889024,22151168,22937600,23068672,23592960,23724032,27000832],"/lt/etc/users":[0,131072],"/lt/etc/localtime":[],"/lt/8/jre/lib/cheerpj-awt.jar":[0,131072],"/lt/8/lib/ext/meta-index":[0,131072],"/lt/8/lib/ext":[],"/lt/8/lib/ext/index.list":[],"/lt/8/lib/ext/localedata.jar":[0,131072,1048576,1179648],"/lt/8/jre/lib/jsse.jar":[0,131072,786432,917504],"/lt/8/jre/lib/jce.jar":[0,131072],"/lt/8/jre/lib/charsets.jar":[0,131072,1703936,1835008],"/lt/8/jre/lib/resources.jar":[0,131072,1048576,1179648],"/lt/8/jre/lib/javaws.jar":[0,131072,1441792,1703936],"/lt/8/lib/ext/sunec.jar":[0,131072],"/lt/8/lib/ext/sunjce_provider.jar":[0,262144],"/lt/8/lib/ext/zipfs.jar":[0,131072],"/lt/8/jre/lib/meta-index":[0,131072],"/lt/8/jre/lib":[],"/lt/8/lib/ct.sym":[0,131072,5898240,6422528,7340032,7733248,8257536,8388608,15728640,17432576]};
 
@@ -18,6 +75,22 @@ window.DPRunner = (function () {
   var queue = Promise.resolve();
   function serial(fn) { var p = queue.then(fn, fn); queue = p.catch(function () {}); return p; }
   function consoleEl() { return document.getElementById("console"); }
+
+  var keepOn = false, keepTimer = null;
+  function scheduleKeep() {
+    clearTimeout(keepTimer);
+    if (keepOn) keepTimer = setTimeout(keepTick, KEEP_MS);
+  }
+  function keepTick() {
+    if (!keepOn || document.hidden || state.phase !== "ready") return scheduleKeep();
+    serial(async function () {
+      if (state.phase !== "ready") return;
+      var con = consoleEl(), before = con.textContent;
+      try { await cheerpjRunMain("com.sun.tools.javac.Main", "/str/javac8.jar", "-proc:none", "-g:none", "-nowarn", "-d", CP, "/str/__Ka.java"); } catch (e) {}
+      con.textContent = before;
+    }).then(scheduleKeep, scheduleKeep);
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && keepOn) { clearTimeout(keepTimer); keepTick(); } });
 
   function init() {
     if (initP) return initP;
@@ -104,24 +177,30 @@ window.DPRunner = (function () {
   function run(problem, src, mode, onProgress) {
     return serial(async function () {
       try { return await compileAndRun(problem, src, mode, onProgress); }
-      finally { if (state.phase !== "error") setPhase("ready"); }
+      finally { if (state.phase !== "error") setPhase("ready"); scheduleKeep(); }
     });
   }
 
-  // Compile and run the first checker twice at start-up: the first javac run in a
-  // fresh page is slow while the Java VM warms up; later ones take a second or two.
+  // At start-up compile and run the first checker, then compile twice more: the
+  // first javac run in a fresh page is slow (about a minute) while the Java VM
+  // warms up; once warm, a compile takes a second or two.
   function warmUp(problem) {
     return serial(async function () {
       try {
         await init();
-        setPhase("warming", "Warming up the Java compiler (step 1 of 2)…");
-        cheerpOSAddStringFile("/str/Solution.java", DPInstrument.instrument(problem.starter));
+        cheerpOSAddStringFile("/str/__Ka.java", KEEP_SRC);
+        setPhase("warming", "Warming up the Java compiler (step 1 of 3)…");
+        cheerpOSAddStringFile("/str/Solution.java", DPInstrument.instrument(WARM_SRC));
         cheerpOSAddStringFile("/str/__Judge.java", problem.judge);
         var c = await javac(["/str/Solution.java", "/str/__Judge.java"]);
-        if (c.code === 0) { var con = consoleEl(); await cheerpjRunMain("__Judge", CP, CP + "warm.txt", "s", String(LIMIT_MS)); con.textContent = ""; }
-        setPhase("warming", "Warming up the Java compiler (step 2 of 2)…");
+        if (c.code === 0) await cheerpjRunMain("__Judge", CP, CP + "warm.txt", "s", String(LIMIT_MS));
+        setPhase("warming", "Warming up the Java compiler (step 2 of 3)…");
         await javac(["/str/Solution.java", "/str/__Judge.java"]);
+        setPhase("warming", "Warming up the Java compiler (step 3 of 3)…");
+        await javac(["/str/__Ka.java"]);
+        consoleEl().textContent = "";
         setPhase("ready");
+        keepOn = true; scheduleKeep();
       } catch (e) { setPhase("error", e.message || String(e)); }
     });
   }
@@ -133,5 +212,6 @@ window.DPRunner = (function () {
     init: init,
     warmUp: warmUp,
     run: run,
+    keepWarm: function (on) { keepOn = !!on && state.phase !== "error"; scheduleKeep(); },
   };
 })();

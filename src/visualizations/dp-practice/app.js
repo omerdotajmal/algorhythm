@@ -193,7 +193,15 @@
   }
 
   // ---------- actions ----------
-  function progressBox(label) { return '<div class="prog"><span class="spin"></span><span id="progText">' + esc(label) + "</span></div>"; }
+  var slowTimer = null;
+  function progressBox(label) {
+    clearTimeout(slowTimer);
+    slowTimer = setTimeout(function () {
+      var el = $("progText");
+      if (el && /^(Compiling|Waiting)/.test(el.textContent) && !$("slowNote")) el.insertAdjacentHTML("afterend", '<span class="slow-note" id="slowNote">Java slows down after it has been idle (e.g. after switching tabs); this compile can take up to a minute. Later ones are quick.</span>');
+    }, 7000);
+    return '<div class="prog"><span class="spin"></span><span id="progText">' + esc(label) + "</span></div>";
+  }
   function waitLabel() { var ph = DPRunner.state.phase; return ph === "ready" || ph === "busy" ? "Compiling…" : "Waiting for Java to finish warming up — your code will run right after…"; }
 
   async function runSamples() {
@@ -263,6 +271,7 @@
 
   function finish() {
     S.finished = Date.now();
+    DPRunner.keepWarm(false);
     renderSteps();
     var total = 0, rows = DATA.map(function (p, i) {
       var st = S.per[i]; total += st.marks;
@@ -282,6 +291,7 @@
     var name = $("name").value.trim();
     if (!name) { $("name").focus(); return; }
     S = fresh(name);
+    DPRunner.keepWarm(true);
     show("quiz");
     renderQuestion();
   }
