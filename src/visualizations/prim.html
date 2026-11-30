@@ -363,6 +363,10 @@
         :root:not([data-theme="light"]) .n-key.k-upd { fill: #7cb8f0; }
       }
       :root[data-theme="dark"] .n-name { fill: #16160f; }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) .n-circ.v-default + .n-name { fill: var(--text); }
+      }
+      :root[data-theme="dark"] .n-circ.v-default + .n-name { fill: var(--text); }
       :root[data-theme="dark"] .n-key.k-upd { fill: #7cb8f0; }
 
       /* State card: key / parent / inMST table */
@@ -1105,6 +1109,41 @@
         return p;
       }
 
+      /* Draw the edge a-b. A straight line that would run through another
+         vertex (e.g. A-C passing B in the top row) hides the edge and its
+         weight, so that edge bows upward as a curve instead. Returns the
+         point where the weight label goes. */
+      function drawEdge(svg, el, a, b, cls) {
+        const p1 = pos[a],
+          p2 = pos[b];
+        const dx = p2.x - p1.x,
+          dy = p2.y - p1.y,
+          len2 = dx * dx + dy * dy || 1;
+        const blocked = names.some((w) => {
+          if (w === a || w === b) return false;
+          const q = pos[w],
+            t = ((q.x - p1.x) * dx + (q.y - p1.y) * dy) / len2;
+          if (t <= 0 || t >= 1) return false;
+          return Math.hypot(p1.x + t * dx - q.x, p1.y + t * dy - q.y) < 26;
+        });
+        const mx = (p1.x + p2.x) / 2,
+          my = (p1.y + p2.y) / 2;
+        if (!blocked) {
+          svg.appendChild(el("line", { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, class: cls }));
+          return { x: mx, y: my };
+        }
+        const len = Math.sqrt(len2);
+        let nx = -dy / len,
+          ny = dx / len;
+        if (ny > 0) (nx = -nx), (ny = -ny); /* bow upward */
+        const lift = my < 139 ? 104 : 90; /* top row: clear the labels above the vertices */
+        svg.appendChild(
+          el("path", { d: "M" + p1.x + "," + p1.y + " Q" + (mx + nx * lift) + "," + (my + ny * lift) + " " + p2.x + "," + p2.y,
+                       fill: "none", class: cls })
+        );
+        return { x: mx + (nx * lift) / 2, y: my + (ny * lift) / 2 };
+      }
+
       /* ── The handout's Java, with data lines for the current graph ── */
       function buildJava(s) {
         const out = [];
@@ -1453,7 +1492,7 @@
         if (st.type === "extract" && st.parent[st.u] >= 0) {
           const p1 = pos[names[st.u]],
             p2 = pos[names[st.parent[st.u]]];
-          svg.appendChild(el("line", { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, class: "e-glow" }));
+          drawEdge(svg, el, names[st.u], names[st.parent[st.u]], "e-glow");
         }
 
         edges.forEach((e) => {
@@ -1467,9 +1506,9 @@
           else if ((linked(a, b) && st.inMST[a]) || (linked(b, a) && st.inMST[b])) cls += " e-tree";
           else if ((linked(a, b) && !st.inMST[a]) || (linked(b, a) && !st.inMST[b])) cls += " e-cand";
           else if (isFinal) cls += " e-faded";
-          svg.appendChild(el("line", { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, class: cls }));
-          const mx = (p1.x + p2.x) / 2,
-            my = (p1.y + p2.y) / 2;
+          const lp = drawEdge(svg, el, e.a, e.b, cls);
+          const mx = lp.x,
+            my = lp.y;
           svg.appendChild(el("rect", { x: mx - 11, y: my - 9, width: 22, height: 16, rx: 4, class: "e-lbl-bg" }));
           svg.appendChild(el("text", { x: mx, y: my + 3, class: "e-lbl", "text-anchor": "middle" }, e.w));
         });
