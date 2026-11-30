@@ -322,6 +322,9 @@
         .n-name {
           fill: #16160f;
         }
+        .n-circ.v-default + .n-name {
+          fill: var(--text);
+        }
       }
       .fin-yes {
         color: #3b6d11;
@@ -1078,11 +1081,40 @@
           } else if (st.parent[e.a] === e.b || st.parent[e.b] === e.a) {
             cls += " e-tree";
           }
-          svg.appendChild(
-            el("line", { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, class: cls })
-          );
-          const mx = (p1.x + p2.x) / 2,
+          /* A straight line that would run through another vertex (e.g. A-C
+             passing B in the top row) hides the edge and its weight, so draw
+             it as a curve bowing upward instead. */
+          const dx = p2.x - p1.x,
+            dy = p2.y - p1.y,
+            len2 = dx * dx + dy * dy || 1;
+          const blocked = names.some((w) => {
+            if (w === e.a || w === e.b) return false;
+            const q = pos[w],
+              t = ((q.x - p1.x) * dx + (q.y - p1.y) * dy) / len2;
+            if (t <= 0 || t >= 1) return false;
+            return Math.hypot(p1.x + t * dx - q.x, p1.y + t * dy - q.y) < 26;
+          });
+          let mx = (p1.x + p2.x) / 2,
             my = (p1.y + p2.y) / 2;
+          if (blocked) {
+            const len = Math.sqrt(len2);
+            let nx = -dy / len,
+              ny = dx / len;
+            if (ny > 0) (nx = -nx), (ny = -ny); /* bow upward */
+            const lift = my < 139 ? 104 : 90; /* top row: clear the dist labels */
+            const cx = mx + nx * lift,
+              cy = my + ny * lift;
+            svg.appendChild(
+              el("path", { d: "M" + p1.x + "," + p1.y + " Q" + cx + "," + cy + " " + p2.x + "," + p2.y,
+                           fill: "none", class: cls })
+            );
+            mx += (nx * lift) / 2;
+            my += (ny * lift) / 2;
+          } else {
+            svg.appendChild(
+              el("line", { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, class: cls })
+            );
+          }
           svg.appendChild(
             el("rect", {
               x: mx - 10,
